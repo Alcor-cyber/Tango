@@ -27,8 +27,8 @@ svg{display:block}.w{max-width:1080px;margin:auto;padding:0 max(18px,env(safe-ar
 .oeil{animation:cl 5.5s infinite;transform-box:fill-box;transform-origin:center}
 .gris .oeil{animation-delay:1.7s}
 @keyframes cl{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.06)}}
-.queue{animation:qu 5s ease-in-out infinite}.qg{animation-delay:.3s}
-@keyframes qu{50%{transform:rotate(2.5deg)}}
+.queue{animation:qu 5s ease-in-out infinite}.qg{animation-name:qg}@keyframes qg{50%{transform:rotate(-1.5deg)}}
+@keyframes qu{50%{transform:rotate(1.5deg)}}
 .et{animation:et 3s infinite}@keyframes et{50%{opacity:.25}}
 
 .duo{position:relative;z-index:4;margin-top:-46px;display:grid;grid-template-columns:1.25fr 1fr;gap:16px}
