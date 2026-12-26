@@ -11,7 +11,7 @@ const MODES = {
 };
 const NIV = ['Doux','Complice','Coquin'], CATS = ['roux','gris'], autre = k => k === 'roux' ? 'gris' : 'roux';
 const D = {meta:{}, daily:{}, defis:{}, cartes:{}, parties:{}}, pret = {}, attente = {};
-let S = {g:null, niv:0, d:{}, feuille:null, cm:'qui'}, moi = ls.get('moi'), son = ls.get('son') ?? true, db, etat = 'connexion', chrono, sale = false;
+let S = {g:null, niv:0, d:{}, feuille:null, cm:'qui', o:null}, moi = ls.get('moi'), son = ls.get('son') ?? true, ouv = ls.get('ouv'), prep, db, etat = 'connexion', chrono, sale = false;
 
 /* ---------- données ---------- */
 const dbP = (async () => { try { return await window.claude?.use?.('db') ?? null } catch { return null } })();
@@ -27,6 +27,7 @@ dbP.then(x => {
   }, () => { etat = 'erreur'; doux(); });
 });
 setTimeout(() => { if (etat === 'connexion') { etat = 'lent'; doux(); } }, 10000);
+const majCouple = x => ecrit('meta', 'couple', {...D.meta.couple, ...x});
 async function ecrit(c, id, v) {
   const k = c+'/'+id; attente[k] = v; v ? D[c][id] = v : delete D[c][id];
   const b = await dbP;
@@ -78,10 +79,12 @@ const melange = a => { a = [...a]; for (let i = a.length; i > 1;) { const j = Ma
 const perso = m => Object.values(D.cartes).filter(c => c.m === m).map(c => c.t);
 function lance(m) {
   const g = {m, i:0, v:[], un:Math.random() < .5 ? 'roux' : 'gris', acc:0, fait:0, id:uid()};
-  if (m === 'av') { g.niv = S.niv; const melN = (k) => [...melange([...perso(k), ...C[k][g.niv]]), ...(g.niv ? melange(C[k][g.niv-1]) : [])]; g.a = melN('a'); g.v2 = melN('v'); g.n = 10; g.type = null; }
-  else { g.deck = melange([...perso(m), ...C[m]]).slice(0, 10); g.n = g.deck.length; }
+  if (m === 'av') { g.niv = S.niv; const melN = (k) => [...melange([...perso(k), ...C[k][g.niv]]), ...(g.niv ? melange(C[k][g.niv-1]) : [])]; g.a = melN('a'); g.v2 = melN('v'); g.n = nbCartes(); g.type = null; }
+  else { g.deck = melange([...perso(m), ...C[m]]).slice(0, nbCartes()); g.n = g.deck.length; }
   S.g = g; S.feuille = null; note(392,523,659); rendu(); scrollTo(0,0);
 }
+const nbCartes = () => ({court:6, long:16})[D.meta.couple?.temps] || 10;
+const ordre = () => { const c = D.meta.couple || {}; return [...new Set([JEU_MOM[c.mom], JEU_ENVIE[c.envie], ...Object.keys(MODES)])].filter(Boolean) };
 const tour = g => (g.i % 2 ? autre(g.un) : g.un);
 function suite() {
   stopC(); const g = S.g; g.i++; g.v = []; g.type = null; note(440);
@@ -104,7 +107,7 @@ function vJouer() {
   return `<header class="hero"><div class="t"><h1>Tango</h1><p>Le jeu des couples qui ronronnent encore</p></div><div class="l">${toits()}</div></header>
   <div class="w"><div class="duo"><section class="panneau carteJ"><p class="m"><b>Question du jour</b></p><p class="q">${e(qJour(j))}</p><a class="b" href="#du-jour">${ma && sa ? 'Lire vos réponses' : ma ? 'Voir ma réponse' : 'Répondre'}</a></section>
   <section class="panneau"><h3>${r.length ? (r.length > 1 ? r.length+' défis vous attendent' : 'Un défi vous attend') : 'Aucun défi en attente'}</h3><p class="m" style="margin:10px 0 20px">${r.length ? e(parse(r[0][1].t)[0]) : 'Profitez-en pour en lancer un.'}</p><a class="b s" href="#defis">${r.length ? 'Voir' : 'Lancer un défi'}</a></section></div>
-  <h2 class="sec">À quoi joue-t-on ?</h2><div class="modes">${Object.entries(MODES).map(([k,m]) => `<button class="mode" style="--c:${m.c};--k:${m.k}" data-a="${k==='av'?'ouvreAv':'lance'}" data-v="${k}"><h3>${m.n}</h3><p>${m.p}</p>${tt2(m.t)}</button>`).join('')}</div>
+  <h2 class="sec">À quoi joue-t-on ?</h2><div class="modes">${ordre().map(k => [k, MODES[k]]).map(([k,m],i) => `<button class="mode" style="--c:${m.c};--k:${m.k}" data-a="${k==='av'?'ouvreAv':'lance'}" data-v="${k}"><h3>${m.n}</h3><p>${m.p}</p>${!i && D.meta.couple?.mom ? '<span class="choisi">Choisi pour vous</span>' : ''}${tt2(m.t)}</button>`).join('')}</div>
   <p class="m sm" style="margin-top:26px">Réservé aux adultes. Passer une carte est toujours permis, sans justification.</p></div>`;
 }
 function vJeu() {
@@ -171,22 +174,57 @@ function vNous() {
   <section class="panneau"><h2>Vos propres cartes</h2><p class="m" style="margin:8px 0 16px">Elles se glissent dans les parties, parmi les autres.</p><div class="row" role="group" aria-label="Type de carte">${Object.entries(types).map(([k,n]) => `<button class="b ${S.cm===k?'':'s'}" data-a="cm" data-v="${k}" aria-pressed="${S.cm===k}">${n}</button>`).join('')}</div>
   <div style="margin:18px 0"><label for="c1">${S.cm==='pref'?'Premier choix':'Texte de la carte'}</label><input id="c1" maxlength="200">${S.cm==='pref'?'<label for="c2" style="margin-top:12px">Second choix</label><input id="c2" maxlength="200">':''}</div><button class="b" data-a="ajoute">Ajouter la carte</button>
   ${mes.length ? `<div style="margin-top:20px">${mes.map(([id,c]) => `<div class="li"><div><b>${e(c.t)}</b><p class="m sm">${types[c.m]||''}</p></div><button class="txt" data-a="jette" data-v="${id}">Retirer</button></div>`).join('')}</div>` : ''}</section>
-  <div class="g2">${telephone()}<section class="panneau"><h2 style="margin-bottom:16px">Vos noms</h2>${pret.meta ? `<label for="nr">Le chat roux</label><input id="nr" maxlength="24"><label for="ng" style="margin-top:12px">Le chat gris</label><input id="ng" maxlength="24"><label for="nd" style="margin-top:12px">Ensemble depuis le</label><input id="nd" type="date" max="${jourS()}"><div class="row" style="margin-top:18px"><button class="b" data-a="noms">Enregistrer</button><button class="b s" data-a="son" aria-pressed="${son}">Sons : ${son?'oui':'non'}</button></div>` : `<p class="m">${statut()||'Chargement…'}</p>`}</section></div></div>`;
+  <div class="g2">${telephone()}<section class="panneau"><h2 style="margin-bottom:16px">Vos noms</h2>${pret.meta ? `<label for="nr">Le chat roux</label><input id="nr" maxlength="24"><label for="ng" style="margin-top:12px">Le chat gris</label><input id="ng" maxlength="24"><label for="nd" style="margin-top:12px">Ensemble depuis le</label><input id="nd" type="date" max="${jourS()}"><div class="row" style="margin-top:18px"><button class="b" data-a="noms">Enregistrer</button><button class="b s" data-a="son" aria-pressed="${son}">Sons : ${son?'oui':'non'}</button><button class="txt" data-a="revoir">Revoir l'ouverture</button></div>` : `<p class="m">${statut()||'Chargement…'}</p>`}</section></div></div>`;
 }
 const feuille = () => S.feuille === 'av' ? `<div class="feuille" data-a="ferme"><div role="dialog" aria-modal="true" aria-label="Action ou vérité"><div class="row sp"><h2>Quelle intensité ?</h2><button class="rond" data-a="ferme" aria-label="Fermer">${croix}</button></div>${seg('niv',S.niv,'Intensité')}<p class="m">${['Rires, tendresse et un peu de ridicule.','Plus proche, plus joueur, plus sincère.','La température monte. Chacun reste libre de passer.'][S.niv]}</p><button class="b" data-a="lance" data-v="av">Commencer</button></div></div>` : '';
+
+/* ---------- ouverture ---------- */
+const O = () => S.o, et = () => ETAPES[O().i], prenom = () => (S.d['o-nom'] || '').trim(), moitie = () => (S.d['o-autre'] || '').trim(), duN = n => (/^[aeiouyhàâéèêîïôû]/i.test(n) ? "d'" : 'de ') + n;
+const fin = (t, a, off, t2, a2) => `<div class="fin"><button class="b" id="ob" data-a="${a}" ${off?'disabled':''}>${t}</button>${t2 ? `<button class="txt" data-a="${a2}">${t2}</button>` : ''}</div>`;
+const texteInvit = () => `${moitie() || 'Coucou'}, ${prenom()} t'attend sur Tango, notre jeu à deux. ${rep(jourS(), moi) ? 'Ma réponse à la question du jour est déjà cachetée : réponds pour la lire. ' : ''}${LIEN}`;
+function vOuv() {
+  const o = O(), s = et(), n = e(prenom()), a = e(moitie()), lui = autre(o.chat || 'roux');
+  const tete = `<div class="tete">${o.i && s !== 'prepare' ? `<button class="rond" data-a="oRet" aria-label="Retour"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 6 10l7 7"/></svg></button>` : ''}${o.i && o.i < 8 && !o.join ? `<div class="seg9" role="img" aria-label="Étape ${o.i} sur 7">${[1,2,3,4,5,6,7].map(i => `<i class="${i<=o.i?'on':''}"></i>`).join('')}</div>` : ''}</div>`;
+  const page = (c, corps, f) => `<div class="o ${c}">${tete}<div class="corps">${corps}</div>${f}</div>`;
+  if (o.join) return page('c', `<h1>On t'attendait</h1><p>Votre espace est déjà ouvert. Lequel des deux es-tu ?</p><div class="chats d">${duoSvg('content','content',GROSCOEUR)}</div><div class="tel">${CATS.map(k => `<button class="${k==='roux'?'R':'G'}" data-a="oJoin" data-v="${k}">${buste(k)}${e(nom(k))}</button>`).join('')}</div>`, '');
+  if (CHOIX[s]) { const c = CHOIX[s]; return page('', `<p class="k">${c.k}</p><h1>${c.t(n)}</h1><p>${c.p}</p><div class="chats p ${c.c[1]?'d':''}">${c.c[1] ? duoSvg(...c.c, c.note ? NOTES : s==='envie' ? GROSCOEUR : '') : chatPlein(o.chat, c.c[0])}</div><div class="opt" role="group" aria-label="${c.k}">${c.o.map(([v,i,t,p]) => `<button data-a="oChoix" data-v="${v}" aria-pressed="${o[s]===v}">${icone(i)}<span><b>${t}</b>${p?`<small>${p}</small>`:''}</span><span class="r"></span></button>`).join('')}</div>`, fin('Continuer','oSuite',!o[s])); }
+  switch (s) {
+  case 'accueil': return page('c', `<h1 style="font-size:clamp(60px,18vw,92px)">Tango</h1><p>Un jeu qui se danse à deux.</p><div class="chats d" style="width:min(100%,340px)">${duoSvg('ouvert','ouvert')}</div>${o.att ? `<p>${etat==='connexion' || etat==='ok' ? 'On ouvre votre espace…' : statut()}</p>` : ''}`, fin(o.att && !['lent','erreur'].includes(etat) ? 'Un instant…' : 'Commencer','oDebut',o.att,['lent','erreur'].includes(etat)?'Jouer sans attendre':'','oPasse'));
+  case 'nom': return page('', `<p class="k">Toi d'abord</p><h1>Comment t'appelles-tu ?</h1><p>Un prénom, un surnom, un nom de scène.</p><div style="margin:26px 0 20px"><label for="o-nom">Ton prénom</label><input id="o-nom" maxlength="24" autocomplete="given-name" enterkeyhint="next"></div><p style="font-weight:700;margin-bottom:8px">Ton chat</p><div class="tel">${CATS.map(k => `<button class="${k==='roux'?'R':'G'}" data-a="oChat" data-v="${k}" aria-pressed="${o.chat===k}">${buste(k, o.chat===k?'content':'ouvert')}Le ${k}</button>`).join('')}</div>`, fin('Continuer','oSuite',!prenom() || !o.chat));
+  case 'jour': return page('c', `<h1>Chaque jour, une question rien que pour vous</h1><div class="papier" style="margin:28px 0 24px"><p class="sm"><b>Question du jour, exemple</b></p><p class="q">Quel fou rire nous a mis le plus dans l'embarras ?</p><div class="bu"><b>Ta moitié</b>Le mariage. Le discours. Ton oncle.</div><div class="bu g"><b>${n}</b>On avait promis de ne plus en parler.</div></div><h3>Chacun répond de son côté</h3><p style="margin-top:8px">Les réponses se découvrent quand les deux sont là.</p>`, fin('Continuer','oSuite'));
+  case 'jeux': { const p = JEU_MOM[o.mom], r = Object.keys(MODES).filter(k => k !== p); return page('c', `<h1>Des jeux pour ce soir, des défis pour la distance</h1><p>D'après tes réponses, celui-ci passe en tête.</p><div class="pres">${[r[0],p,r[1]].map(k => `<div style="--c:${MODES[k].c};--k:${MODES[k].k}">${buste(...MODES[k].t[0].split(':'))}<h3>${MODES[k].n}</h3>${MODES[k].p}</div>`).join('')}</div>`, fin('Continuer','oSuite')); }
+  case 'prepare': return page('c', `<h1 style="margin-top:20px">On prépare votre espace</h1><div class="anneau"><svg viewBox="0 0 200 200" fill="none" stroke-width="11" stroke-linecap="round"><circle cx="100" cy="100" r="92" stroke="#ffffff22"/><circle id="oa" cx="100" cy="100" r="92" pathLength="100" stroke="#ff9a45" stroke-dasharray="${o.pc||1} 200"/></svg><div>${chatPlein(o.chat,'content')}<b id="op">${o.pc||0} %</b></div></div><p id="ot" style="margin-bottom:40px;font-weight:700">On choisit vos jeux</p>`, '');
+  case 'pret': return page('c', `<p class="k">Votre espace est prêt</p><div class="parole"><h1>On invite ta moitié ?</h1><p>À deux, vos réponses se dévoilent et les défis trouvent enfin leur victime.</p></div><div class="chats d" style="width:min(100%,330px);margin-top:26px">${duoSvg('content','ouvert')}</div>`, fin('Préparer son invitation','oSuite',0,'Plus tard','oFin'));
+  case 'autre': return page('', `<p class="k">Ton invitation</p><h1>Pour qui ronronnes-tu ?</h1><p>Rien ne part sans toi : tu enverras l'invitation toi-même.</p><div style="margin-top:26px"><label for="o-autre">Son prénom</label><input id="o-autre" maxlength="24" autocomplete="off" enterkeyhint="next"></div><div class="chats">${chatPlein(lui,'oh',-1)}</div>`, fin('Découvrir notre portrait','oSuite',!moitie(),"Plus tard, découvrir l'app",'oFin'));
+  case 'portrait': { let h = 7; for (const c of prenom()+moitie()) h = (h*31 + c.charCodeAt()) % 9973; const pts = [0,1,2,3,4,5,6].map(i => [38+i*47, 62 + Math.abs(i-3)*13 + (h >> i & 3)*11 - (i%2)*16]);
+    return page('c', `<p class="k">Votre portrait</p><h1>${n} et ${a}</h1><div class="arche"><svg viewBox="0 0 360 330" role="img" aria-label="Les deux chats sous une constellation"><defs><linearGradient id="pa" x2="0" y2="1"><stop stop-color="#2a0a20"/><stop offset=".55" stop-color="#b02c55"/><stop offset=".85" stop-color="#ff8f66"/></linearGradient></defs><path fill="url(#pa)" d="M0 0h360v330H0z"/><path d="M0 330V250l20-20h50l16 20v-14h40v-30h16v30h70l18 20h40v-36h16v36h40l34-20v94Z" fill="#8f2750"/><path d="M0 330V306Q180 290 360 306V330Z" fill="#3d1129"/><path class="trait" d="M${pts.map(p => p.join(' ')).join('L')}" fill="none" stroke="#ffe9c0" stroke-width="2"/>${pts.map(([x,y]) => `<path d="M${x} ${y-9}l2.500 6.500 6.500 2.500-6.500 2.500-2.500 6.500-2.500-6.500-6.500-2.500 6.500-2.500z" fill="#ffe9c0"/>`).join('')}<svg x="52" y="146" width="256" height="170" viewBox="-40 -14 440 286">${duoSvg('content','content')}</svg></svg></div><h2 style="color:#ffc68d">${TITRE[o.mom]}</h2><p style="margin:10px 0 4px"><b>${TEMPS[o.temps]}</b></p><p style="font-size:18px;margin-bottom:18px">${PREMIER[o.stade]}</p>`, fin('Écrire mon premier mot','oSuite',0,"Plus tard, découvrir l'app",'oFin')); }
+  case 'question': return page('', `<h1>Ta première réponse</h1><p>${a} la découvrira en répondant à son tour.</p><div class="papier" style="margin:26px 0"><p class="sm"><b>Question du jour</b></p><p class="q">${e(qJour(jourS()))}</p><label for="rj">Ta réponse</label><textarea id="rj" maxlength="1500" placeholder="Quelques mots suffisent"></textarea></div>`, fin("Cacheter l'enveloppe",'oRep',!(S.d.rj||'').trim(),'Continuer sans écrire','oSuite'));
+  case 'invite': { const r = rep(jourS(), moi); return page('', `<h1>L'invitation ${e(duN(moitie()))}</h1><p>${r ? 'Ta réponse est cachetée. Elle se dévoilera quand vous aurez répondu tous les deux.' : 'Il ne manque que son arrivée.'}</p><div class="env"><div class="flou" aria-hidden="true">${r ? e(r.t).slice(0,60) : ''}</div><div class="timbre">${buste(o.chat,'clin')}</div><div><span class="sm">Pour</span><div class="nomd">${a}</div><span class="sm">de la part ${e(duN(prenom()))}</span></div></div><div class="voie">${buste(o.chat,'content')}<i></i><span class="att">${buste(lui,'dodo')}</span></div><p class="sm m" style="margin-bottom:8px">Avant d'envoyer le lien, ouvre le menu Partager de Tango et donne à ${a} le droit de modifier. Sans cela, sa porte restera close.</p>${o.man ? `<label for="oman">Copie ce texte</label><textarea id="oman" readonly></textarea>` : ''}`, fin(o.cop ? 'Invitation copiée' : "Copier l'invitation",'oCopie',0,'Entrer dans Tango','oFin')); }
+  }
+}
+function oVa(i) { O().i = i; note(392 + i*24); clearInterval(prep);
+  if (et() === 'prepare') { const o = O(); o.pc = 0; moi = o.chat; ls.set('moi', moi); S.niv = o.mom === 'desir' ? 1 : S.niv;
+    majCouple({[o.chat]:prenom(), stade:o.stade, envie:o.envie, temps:o.temps, mom:o.mom, ouvert:1});
+    prep = setInterval(() => { o.pc = Math.min(100, o.pc + 2); const x = $('#oa'); if (x) { x.setAttribute('stroke-dasharray', Math.max(1,o.pc)+' 200'); $('#op').textContent = o.pc+' %'; $('#ot').textContent = ['On choisit vos jeux','On règle la durée des parties','On réveille les chats'][Math.min(2, o.pc/34|0)]; }
+      if (o.pc >= 100) { clearInterval(prep); setTimeout(() => { if (O() === o && et() === 'prepare') { oVa(o.i+1); rendu(); coeurs(innerWidth/2, innerHeight*.6); note(523,659,784,1047) } }, 350); } }, 45); }
+  scrollTo(0,0);
+}
+function oEntre() { if (O()?.att && pret.meta) { const c = D.meta.couple || {}, o = O(); o.att = 0; if (c.ouvert && !o.revoir) o.join = 1; else { o.chat ??= moi; if (o.chat) { S.d['o-nom'] ??= c[o.chat] || ''; S.d['o-autre'] ??= c[autre(o.chat)] || '' } o.i = 1 } } }
 
 const VUES = {jouer:vJouer, 'du-jour':vJour, defis:vDefis, nous:vNous}, page = () => VUES[location.hash.slice(1)] ? location.hash.slice(1) : 'jouer';
 let cle = '';
 function rendu() {
   sale = false; if (chrono) return void (sale = true);
-  const k = S.g ? [S.g.id, S.g.i, S.g.v.length, S.g.passe, S.g.type, S.g.fin].join() : page();
+  oEntre(); document.body.className = S.o ? 'ouv' : '';
+  if (S.o) document.querySelectorAll('.cl').forEach(x => x.style.transform = `translateX(${-S.o.i*x.dataset.v*(x.classList.contains('lune') ? innerWidth/1300 : 1)}px)`);
+  const k = S.o ? 'o'+S.o.i+(S.o.join||'') : S.g ? [S.g.id, S.g.i, S.g.v.length, S.g.passe, S.g.type, S.g.fin].join() : page();
   app.className = k === cle ? 'calme' : ''; cle = k;
   const f = document.activeElement?.id;
-  app.innerHTML = (S.g ? vJeu() : VUES[page()]()) + feuille();
-  app.style.paddingBottom = S.g ? 0 : '';
-  const n = recus().length, nav = $('#nav'); nav.hidden = !!S.g; nav.style.display = S.g ? 'none' : '';
+  app.innerHTML = S.o ? vOuv() : (S.g ? vJeu() : VUES[page()]()) + feuille();
+  app.style.paddingBottom = S.g || S.o ? 0 : '';
+  const n = recus().length, nav = $('#nav'); nav.style.display = S.g || S.o ? 'none' : '';
   nav.innerHTML = [['jouer','Jouer'],['du-jour','Du jour'],['defis','Défis'],['nous','Nous']].map(([h,t]) => `<a href="#${h}" ${page()===h?'aria-current="page"':''}>${t}${h==='defis'&&n?`<i aria-label="${n} en attente">${n}</i>`:''}</a>`).join('');
-  const co = D.meta.couple || {}, def = {nr:co.roux, ng:co.gris, nd:co.depuis};
+  const co = D.meta.couple || {}, def = {nr:co.roux, ng:co.gris, nd:co.depuis, oman:S.o ? texteInvit() : ''};
   app.querySelectorAll('input,textarea').forEach(x => x.value = S.d[x.id] ?? def[x.id] ?? '');
   if (f) document.getElementById(f)?.focus({preventScroll:true});
 }
@@ -196,6 +234,15 @@ function doux() { saisie() || glisse ? sale = true : rendu(); }
 /* ---------- actions ---------- */
 const val = i => (S.d[i] ?? document.getElementById(i)?.value ?? '').trim();
 const A = {
+  oDebut() { O().att = 1; note(392,523,659) }, oPasse() { S.o = null },
+  oRet() { const o = O(); if (o.join) { o.join = 0; o.i = 0 } else oVa(o.i - (et() === 'pret' ? 2 : 1)) },
+  oSuite() { const s = et(); if (s === 'autre') majCouple({[autre(O().chat)]:moitie()}); oVa(O().i+1); if (s === 'autre') coeurs() },
+  oChat(v) { O().chat = v; ronron() }, oChoix(v) { O()[et()] = v; note(494) },
+  oRep() { const t = val('rj'); if (!t) return 1; ecrit('daily', jourS()+'_'+moi, {t, at:Date.now()}); delete S.d.rj; oVa(O().i+1); note(523,659,784) },
+  async oCopie() { try { await navigator.clipboard.writeText(texteInvit()); O().cop = 1; toast('Invitation copiée') } catch { if (O()) O().man = 1 } rendu(); if (O()?.man) $('#oman')?.select() },
+  oJoin(v) { moi = v; ls.set('moi', v); A.oFin(); location.hash = 'du-jour' },
+  oFin() { clearInterval(prep); ouv = 1; ls.set('ouv', 1); S.o = null; scrollTo(0,0); coeurs(); note(523,784) },
+  revoir() { const c = D.meta.couple || {}; S.o = {i:0, revoir:1, stade:c.stade, envie:c.envie, temps:c.temps, mom:c.mom}; scrollTo(0,0) },
   caresse(v, ev, el) { ronron(); coeurs(ev.clientX, ev.clientY, 9); const t = el.querySelector('.souffle'); el.innerHTML = chat(v,'content'); setTimeout(() => { if (el.isConnected) el.innerHTML = chat(v,'ouvert') }, 1700); return 1 },
   ouvreAv() { S.feuille = 'av'; note(392) }, ferme() { S.feuille = null },
   lance(v) { lance(v); return 1 }, suite() { suite(); return 1 },
@@ -217,7 +264,7 @@ const A = {
   cm(v) { S.cm = v },
   ajoute() { const a = val('c1').replaceAll(' / ', ' ou '), b = val('c2').replaceAll(' / ', ' ou '); if (!a || (S.cm === 'pref' && !b)) return toast('La carte est incomplète.'), 1; ecrit('cartes', uid(), {m:S.cm, t:S.cm === 'pref' ? a+' / '+b : a, at:Date.now()}); delete S.d.c1; delete S.d.c2; note(523,659); toast('Carte ajoutée') },
   jette(id) { const c = D.cartes[id]; ecrit('cartes', id, null); toast('Carte retirée', () => ecrit('cartes', id, c)) },
-  noms() { ecrit('meta','couple',{roux:val('nr'), gris:val('ng'), depuis:val('nd')}); ['nr','ng','nd'].forEach(k => delete S.d[k]); toast('Noms enregistrés'); note(523,659) },
+  noms() { majCouple({roux:val('nr'), gris:val('ng'), depuis:val('nd')}); ['nr','ng','nd'].forEach(k => delete S.d[k]); toast('Noms enregistrés'); note(523,659) },
   son() { son = !son; ls.set('son', son); note(523) },
   annule() { annule?.(); $('#toast').className = '' }
 };
@@ -226,8 +273,8 @@ document.addEventListener('click', ev => {
   if (el.classList.contains('feuille') && ev.target !== el) return;
   document.activeElement?.blur?.(); if (!A[el.dataset.a](el.dataset.v, ev, el)) rendu();
 });
-document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && S.feuille) { S.feuille = null; rendu() } });
-app.addEventListener('input', ev => { S.d[ev.target.id] = ev.target.value; window.claude?.hot?.snapshot(() => S) });
+document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && S.o && ev.target.tagName === 'INPUT') $('#ob')?.click(); if (ev.key === 'Escape' && S.feuille) { S.feuille = null; rendu() } });
+app.addEventListener('input', ev => { S.d[ev.target.id] = ev.target.value; if (S.o) { const b = $('#ob'), s = et(); if (s === 'nom') b.disabled = !prenom() || !O().chat; if (s === 'autre') b.disabled = !moitie(); if (s === 'question') b.disabled = !S.d.rj.trim() } window.claude?.hot?.snapshot(() => S) });
 app.addEventListener('focusout', () => setTimeout(() => { if (sale && !saisie()) rendu() }, 300));
 addEventListener('hashchange', () => { if (S.g) { stopC(); if (!S.g.fin) sauve(); S.g = null } S.feuille = null; rendu(); scrollTo(0,0) });
 
@@ -246,6 +293,7 @@ addEventListener('pointerup', lache); addEventListener('pointercancel', lache);
 
 const hot = window.claude?.hot;
 hot?.snapshot(() => S);
-const go = d => { if (d?.d) S = {...S, ...d}; rendu() };
+$('#ciel').innerHTML = ciel();
+const go = d => { if (!ouv) S.o = {i:0}; if (d?.d) S = {...S, ...d}; if (S.o && et() === 'prepare') oVa(S.o.i); rendu() };
 hot?.ready ? hot.ready(go) : go(hot?.data);
 }

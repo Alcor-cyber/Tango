@@ -5,6 +5,7 @@ const ROBE = {
 };
 const COEUR = 'M0 9C-14-3-9-14-2-10L0-7 2-10C9-14 14-3 0 9Z';
 let nid = 0;
+const BONNET = '<g transform="rotate(-7 100 40)"><path d="M66 40C70 4 108-8 134 12 146 20 150 28 149 36 140 26 130 26 128 40Z" fill="#d6283f"/><path d="M118 6C140 8 150 22 149 36 140 26 130 26 128 40 128 26 124 14 118 6Z" fill="#a81a33"/><rect x="60" y="34" width="76" height="14" rx="7" fill="#fff4ea"/><circle cx="149" cy="38" r="9" fill="#fff4ea"/></g>';
 function tete(k, h) {
   const c = ROBE[k], g = 'g' + ++nid;
   const oeil = (x, i) => {
@@ -24,9 +25,9 @@ function tete(k, h) {
   ${oeil(71,0)}${oeil(129,1)}
   ${h==='oh'?'<ellipse cx="100" cy="118" rx="7" ry="8" fill="#6d1730"/>':`<path d="M86 108q7 10 14 1 7 9 14-1" fill="none" stroke="${c.n}" stroke-width="4" stroke-linecap="round"/>`}
   <path d="M92 95h16q3 0 1 3l-7 7q-2 2-4 0l-7-7q-2-3 1-3Z" fill="${c.n}"/>
-  <path d="M64 106 24 101M64 112 27 118M136 106l40-5M136 112l37 6" stroke="#fff" stroke-width="2" opacity=".75" stroke-linecap="round"/>`;
+  <path d="M64 106 24 101M64 112 27 118M136 106l40-5M136 112l37 6" stroke="#fff" stroke-width="2" opacity=".75" stroke-linecap="round"/>${new Date().getMonth() === 11 ? BONNET : ''}`;
 }
-const buste = (k, h = 'ouvert') => `<svg class="${k}" viewBox="18 0 164 140" aria-hidden="true">${tete(k, h)}</svg>`;
+const buste = (k, h = 'ouvert') => `<svg class="${k}" viewBox="18 0 164 140" overflow="visible" aria-hidden="true">${tete(k, h)}</svg>`;
 function chat(k, h) {
   const c = ROBE[k];
   return `<g class="souffle"><path d="M62 108C30 160 20 235 38 256H162C180 235 170 160 138 108Z" fill="${c.b}"/>
