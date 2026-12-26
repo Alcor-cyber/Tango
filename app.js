@@ -101,7 +101,7 @@ const telephone = () => `<section class="panneau"><h2>Qui tient ce téléphone ?
 
 function vJouer() {
   const j = jourS(), r = recus(), ma = moi && rep(j, moi), sa = moi && rep(j, autre(moi));
-  return `<header class="hero"><div class="t"><h1>Gris et Roux</h1><p>Le jeu des couples qui ronronnent encore</p></div><div class="l">${toits()}</div></header>
+  return `<header class="hero"><div class="t"><h1>Tango</h1><p>Le jeu des couples qui ronronnent encore</p></div><div class="l">${toits()}</div></header>
   <div class="w"><div class="duo"><section class="panneau carteJ"><p class="m"><b>Question du jour</b></p><p class="q">${e(qJour(j))}</p><a class="b" href="#du-jour">${ma && sa ? 'Lire vos réponses' : ma ? 'Voir ma réponse' : 'Répondre'}</a></section>
   <section class="panneau"><h3>${r.length ? (r.length > 1 ? r.length+' défis vous attendent' : 'Un défi vous attend') : 'Aucun défi en attente'}</h3><p class="m" style="margin:10px 0 20px">${r.length ? e(parse(r[0][1].t)[0]) : 'Profitez-en pour en lancer un.'}</p><a class="b s" href="#defis">${r.length ? 'Voir' : 'Lancer un défi'}</a></section></div>
   <h2 class="sec">À quoi joue-t-on ?</h2><div class="modes">${Object.entries(MODES).map(([k,m]) => `<button class="mode" style="--c:${m.c};--k:${m.k}" data-a="${k==='av'?'ouvreAv':'lance'}" data-v="${k}"><h3>${m.n}</h3><p>${m.p}</p>${tt2(m.t)}</button>`).join('')}</div>
